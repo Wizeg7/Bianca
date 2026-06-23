@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Heart Animation</title>
+    <style>
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #000;
+      }
+
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        background: #000;
+      }
+
+      svg {
+        position: absolute;
+        width: 0;
+        height: 0;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="heartCanvas"></canvas>
+
+    <svg viewBox="0 0 600 552" aria-hidden="true">
+      <path
+        id="heartPath"
+        d="M300,107.77C284.68,55.67,239.76,0,162.31,0,64.83,0,0,82.08,0,171.71c0,.48,0,.95,0,1.43-.52,19.5,0,217.94,299.87,379.69v0l0,0,.05,0,0,0,0,0v0C600,391.08,600.48,192.64,600,173.14c0-.48,0-.95,0-1.43C600,82.08,535.17,0,437.69,0,360.24,0,315.32,55.67,300,107.77"
+      ></path>
+    </svg>
+
+    <script>
+      const canvas = document.querySelector("#heartCanvas");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const path = document.querySelector("#heartPath");
+
+      const particles = [];
+      const heartWidth = 600;
+      const heartHeight = 552;
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let startTime = performance.now();
+      const cycleDuration = 8.8;
+
+      function easeInOutPower2(value) {
+        return value < 0.5 ? 2 * value * value : 1 - Math.pow(-2 * value + 2, 2) / 2;
+      }
+
+      function randomColor() {
+        const pick = Math.random();
+
+        if (pick > 0.93) return "246, 235, 255";
+        if (pick > 0.7) return "214, 167, 255";
+        if (pick > 0.34) return "183, 108, 255";
+        return "155, 78, 238";
+      }
+
+      function createTextPoints(count) {
+        const textCanvas = document.createElement("canvas");
+        const textCtx = textCanvas.getContext("2d");
+        const textWidth = 920;
+        const textHeight = 280;
+        const points = [];
+
+        textCanvas.width = textWidth;
+        textCanvas.height = textHeight;
+        textCtx.clearRect(0, 0, textWidth, textHeight);
+        textCtx.fillStyle = "#fff";
+        textCtx.textAlign = "center";
+        textCtx.textBaseline = "middle";
+        textCtx.font = "900 164px Arial, Helvetica, sans-serif";
+        textCtx.fillText("BIANCA", textWidth / 2, textHeight / 2 + 8);
+
+        const pixels = textCtx.getImageData(0, 0, textWidth, textHeight).data;
+
+        for (let y = 0; y < textHeight; y += 3) {
+          for (let x = 0; x < textWidth; x += 3) {
+            const alpha = pixels[(y * textWidth + x) * 4 + 3];
+
+            if (alpha > 60 && Math.random() > 0.18) {
+              points.push({
+                x: (x - textWidth / 2) * 0.68 + (Math.random() - 0.5) * 4,
+                y: (y - textHeight / 2) * 0.68 + (Math.random() - 0.5) * 4,
+                z: (Math.random() - 0.5) * 28,
+              });
+            }
+          }
+        }
+
+        if (points.length === 0) {
+          points.push({ x: 0, y: 0, z: 0 });
+        }
+
+        for (let i = points.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const temp = points[i];
+          points[i] = points[j];
+          points[j] = temp;
+        }
+
+        return Array.from({ length: count }, (_, index) => points[index % points.length]);
+      }
+
+      function createParticles() {
+        particles.length = 0;
+
+        const length = path.getTotalLength();
+        const maxParticles = width < 520 ? 2400 : width < 900 ? 3200 : 4300;
+        const step = length / maxParticles;
+
+        for (let i = 0; i < length; i += step) {
+          const point = path.getPointAtLength(i);
+          const progress = i / length;
+          const scatter = 18 + Math.random() * 22;
+          const zScatter = 95;
+
+          particles.push({
+            finalX: point.x - heartWidth / 2 + (Math.random() - 0.5) * scatter,
+            finalY: point.y - heartHeight / 2 + (Math.random() - 0.5) * scatter,
+            finalZ: (Math.random() - 0.5) * zScatter,
+            startX: (Math.random() - 0.5) * 10,
+            startY: (Math.random() - 0.5) * 10,
+            startZ: (Math.random() - 0.5) * 12,
+            delay: progress * 1.25,
+            duration: 0.95 + Math.random() * 1.45,
+            size: 0.72 + Math.random() * 1.85,
+            alpha: 0.38 + Math.random() * 0.62,
+            twinkle: 0.8 + Math.random() * 2.2,
+            phase: Math.random() * Math.PI * 2,
+            color: randomColor(),
+            sparkle: Math.random() > 0.82,
+          });
+        }
+
+        const textPoints = createTextPoints(particles.length);
+
+        for (let i = 0; i < particles.length; i += 1) {
+          particles[i].textX = textPoints[i].x;
+          particles[i].textY = textPoints[i].y;
+          particles[i].textZ = textPoints[i].z;
+        }
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 1.35);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        createParticles();
+      }
+
+      function animationAmount(time, delay, duration) {
+        const cycleTime = time % cycleDuration;
+        const local = cycleTime - delay;
+
+        if (local < 0) {
+          return 0;
+        }
+
+        if (local < duration) {
+          return easeInOutPower2(local / duration);
+        }
+
+        if (cycleTime < 7.95) {
+          return 1;
+        }
+
+        const back = (cycleTime - 7.95) / 0.72;
+        return 1 - easeInOutPower2(Math.max(0, Math.min(1, back)));
+      }
+
+      function textAmount(time) {
+        const cycleTime = time % cycleDuration;
+
+        if (cycleTime < 3.55) {
+          return 0;
+        }
+
+        if (cycleTime < 4.45) {
+          return easeInOutPower2((cycleTime - 3.55) / 0.9);
+        }
+
+        if (cycleTime < 7.55) {
+          return 1;
+        }
+
+        return 1 - easeInOutPower2(Math.max(0, Math.min(1, (cycleTime - 7.55) / 0.65)));
+      }
+
+      function rotateY(x, z, angle) {
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+
+        return {
+          x: x * cos - z * sin,
+          z: x * sin + z * cos,
+        };
+      }
+
+      function drawParticle(particle, time, rotation, scale, nameMix) {
+        const amount = animationAmount(time, particle.delay, particle.duration);
+        const targetX = particle.finalX + (particle.textX - particle.finalX) * nameMix;
+        const targetY = particle.finalY + (particle.textY - particle.finalY) * nameMix;
+        const targetZ = particle.finalZ + (particle.textZ - particle.finalZ) * nameMix;
+        const x = particle.startX + (targetX - particle.startX) * amount;
+        const y = particle.startY + (targetY - particle.startY) * amount;
+        const z = particle.startZ + (targetZ - particle.startZ) * amount;
+        const rotated = rotateY(x, z, rotation * (1 - nameMix * 0.88));
+        const perspective = 620 / (620 - rotated.z);
+        const screenX = width / 2 + rotated.x * scale * perspective;
+        const screenY = height / 2 + y * scale * perspective;
+        const twinkle = 0.72 + Math.sin(time * particle.twinkle * 5 + particle.phase) * 0.28;
+        const headGlow = amount > 0.08 && amount < 0.96 && nameMix < 0.25 ? 0.45 : 0;
+        const alpha = particle.alpha * (0.18 + amount * 0.82) * twinkle * (1 + nameMix * 0.2);
+        const radius = particle.size * scale * 0.56 * perspective * (1 + headGlow + nameMix * 1.05);
+
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(${particle.color}, ${alpha})`;
+        ctx.arc(screenX, screenY, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (particle.sparkle && radius > 0.9 && (twinkle > 0.9 || nameMix > 0.65)) {
+          ctx.fillStyle = `rgba(246, 235, 255, ${alpha * (0.24 + nameMix * 0.24)})`;
+          ctx.fillRect(screenX - radius * 2.5, screenY - 0.32, radius * 5, 0.64);
+          ctx.fillRect(screenX - 0.32, screenY - radius * 2.5, 0.64, radius * 5);
+        }
+      }
+
+      function draw(now) {
+        const time = (now - startTime) / 1000;
+        const scale = Math.min(width / 720, height / 680);
+        const rotation = Math.sin(time * 1.35) * 0.28;
+        const nameMix = textAmount(time);
+
+        ctx.fillStyle = "rgba(0, 0, 0, 0.23)";
+        ctx.fillRect(0, 0, width, height);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+
+        for (const particle of particles) {
+          drawParticle(particle, time, rotation, scale, nameMix);
+        }
+
+        ctx.restore();
+        requestAnimationFrame(draw);
+      }
+
+      window.addEventListener("resize", resize);
+      resize();
+      requestAnimationFrame(draw);
+    </script>
+  </body>
+</html>
